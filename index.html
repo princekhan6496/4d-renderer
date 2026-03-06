@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4D Hyperdimensional Renderer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Orbitron:wght@400;700;900&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#04060f;--accent:#4f8aff;--pink:#ff4fa3;--green:#4fffb0;--amber:#ffb84f;
+  --text:#c8d8ff;--dim:rgba(200,216,255,0.4);--glass:rgba(8,16,48,0.85);--border:rgba(79,138,255,0.18);
+}
+html,body{width:100%;height:100%;background:var(--bg);overflow:hidden;font-family:'Space Mono',monospace;color:var(--text)}
+canvas{position:fixed;inset:0;display:block}
+
+/* ── HEADER ── */
+#header{position:fixed;top:0;left:0;right:0;z-index:30;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(4,6,15,.97) 0%,transparent 100%);pointer-events:none}
+#header h1{font-family:'Orbitron',sans-serif;font-size:clamp(12px,1.8vw,20px);font-weight:900;letter-spacing:.14em;color:#fff;text-shadow:0 0 28px rgba(79,138,255,.8)}
+#header .sub{font-size:8px;color:var(--dim);letter-spacing:.22em;margin-top:2px}
+.live-badge{font-family:'Orbitron',monospace;font-size:9px;font-weight:700;color:var(--green);border:1px solid rgba(79,255,176,.3);padding:4px 10px;letter-spacing:.15em;animation:badge-pulse 2.2s ease-in-out infinite}
+@keyframes badge-pulse{0%,100%{border-color:rgba(79,255,176,.25);box-shadow:none}50%{border-color:rgba(79,255,176,.7);box-shadow:0 0 14px rgba(79,255,176,.3)}}
+
+/* ── LEFT: SHAPE PANEL ── */
+#shape-panel{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:25;display:flex;flex-direction:column;gap:7px}
+.shape-card{width:64px;background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(16px);cursor:pointer;text-align:center;padding:9px 5px 7px;transition:all .22s cubic-bezier(.4,0,.2,1);border-radius:8px}
+.shape-card:hover{border-color:var(--accent);background:rgba(79,138,255,.12);transform:translateX(3px)}
+.shape-card.active{border-color:var(--accent);background:rgba(79,138,255,.2);box-shadow:0 0 16px rgba(79,138,255,.25);transform:translateX(3px)}
+.shape-card .s-icon{font-size:20px;display:block;margin-bottom:4px;line-height:1}
+.shape-card .s-name{font-size:7px;color:var(--dim);letter-spacing:.08em;line-height:1.3}
+.shape-card.active .s-name{color:var(--text)}
+
+/* ── RIGHT: INFO + MANUAL ROT ── */
+#right-panel{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:25;display:flex;flex-direction:column;gap:10px;width:148px}
+
+.panel-box{background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(16px);padding:14px 13px;border-radius:10px}
+.panel-title{font-size:7.5px;letter-spacing:.22em;color:var(--dim);margin-bottom:11px;text-transform:uppercase}
+.stat-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.stat-row .sk{font-size:7.5px;color:var(--dim)}
+.stat-row .sv{font-family:'Orbitron',monospace;font-size:12px;font-weight:700;color:var(--green)}
+.w-bar{margin-top:10px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--pink),var(--green));box-shadow:0 0 8px rgba(79,138,255,.3);margin-bottom:3px}
+.w-bar-label{display:flex;justify-content:space-between;font-size:6.5px;color:var(--dim)}
+
+/* Manual 4D rotation dials */
+.rot-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rot-dial{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;text-align:center;padding:6px 4px;cursor:default}
+.rot-dial .rd-label{font-size:7px;color:var(--dim);letter-spacing:.1em;margin-bottom:4px}
+.rot-dial .rd-val{font-family:'Orbitron',monospace;font-size:10px;color:var(--amber);font-weight:700}
+.rot-dial-btns{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.rd-btn{width:18px;height:18px;border-radius:4px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--text);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;transition:all .15s;user-select:none}
+.rd-btn:hover{border-color:var(--amber);color:var(--amber);background:rgba(255,184,79,.1)}
+.rd-btn:active{transform:scale(.88)}
+
+/* ── BOTTOM TOOLBAR ── */
+#toolbar{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(24px);border-radius:60px;padding:9px 16px;box-shadow:0 8px 40px rgba(0,0,0,.6)}
+.tb-sep{width:1px;height:26px;background:var(--border);margin:0 2px}
+
+#btn-playpause{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#2255cc);border:none;color:#fff;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(79,138,255,.5);transition:transform .15s,box-shadow .15s;flex-shrink:0}
+#btn-playpause:hover{transform:scale(1.08);box-shadow:0 0 28px rgba(79,138,255,.7)}
+#btn-playpause:active{transform:scale(.93)}
+
+.pill{display:flex;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:22px;overflow:hidden}
+.pill-btn{padding:7px 11px;font-size:8.5px;letter-spacing:.08em;cursor:pointer;color:var(--dim);transition:all .2s;border:none;background:none;font-family:'Space Mono',monospace;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.pill-btn:hover{color:var(--text);background:rgba(79,138,255,.1)}
+.pill-btn.active{color:#fff;background:rgba(79,138,255,.22)}
+.pill-btn .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+
+.icon-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--dim);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0;position:relative}
+.icon-btn:hover{color:#fff;border-color:var(--accent);background:rgba(79,138,255,.15);box-shadow:0 0 12px rgba(79,138,255,.25)}
+.icon-btn.active{color:#fff;border-color:var(--accent);background:rgba(79,138,255,.22);box-shadow:0 0 12px rgba(79,138,255,.3)}
+.tb-tip{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);background:rgba(8,14,42,.97);border:1px solid var(--border);font-size:8px;color:var(--text);padding:4px 9px;border-radius:4px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;letter-spacing:.07em;z-index:50}
+.icon-btn:hover .tb-tip{opacity:1}
+
+/* ── SLICE SCRUBBER ── */
+#w-scrubber{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);z-index:25;display:none;align-items:center;gap:11px;background:var(--glass);border:1px solid rgba(255,79,163,.3);backdrop-filter:blur(16px);border-radius:30px;padding:9px 20px}
+#w-scrubber.visible{display:flex}
+#w-track{position:relative;width:170px;height:6px;background:linear-gradient(90deg,var(--accent),var(--pink),var(--green));border-radius:3px;cursor:pointer;box-shadow:0 0 10px rgba(79,138,255,.2)}
+#w-thumb{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(255,79,163,.8);cursor:grab;border:2px solid var(--pink)}
+#w-thumb:active{cursor:grabbing}
+.ws-label{font-size:8px;color:var(--pink);letter-spacing:.15em}
+#w-val-disp{font-family:'Orbitron',monospace;font-size:10px;color:#fff;min-width:34px}
+
+/* ── SLICE HUD ── */
+#slice-hud{position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:25;background:var(--glass);border:1px solid rgba(255,79,163,.3);backdrop-filter:blur(12px);border-radius:28px;padding:7px 18px;font-size:8.5px;letter-spacing:.18em;color:var(--pink);display:none;align-items:center;gap:10px}
+#slice-hud.visible{display:flex}
+#slice-hud .sv2{font-family:'Orbitron',monospace;font-weight:700;font-size:10px;color:#fff}
+#slice-hud .sf-count{font-size:8px;color:var(--dim);margin-left:6px}
+
+/* ── EXPORT PANEL ── */
+#export-panel{position:fixed;bottom:120px;right:14px;z-index:30;background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(20px);border-radius:12px;padding:14px;width:140px;display:none;flex-direction:column;gap:7px}
+#export-panel.open{display:flex}
+.exp-title{font-size:7.5px;letter-spacing:.2em;color:var(--dim);margin-bottom:3px;text-transform:uppercase}
+.exp-btn{background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);font-family:'Space Mono',monospace;font-size:9px;padding:8px 10px;cursor:pointer;border-radius:6px;text-align:left;transition:all .18s;display:flex;align-items:center;gap:8px}
+.exp-btn:hover{border-color:var(--accent);background:rgba(79,138,255,.14);color:#fff}
+.exp-btn .ef{font-family:'Orbitron',monospace;font-size:8.5px;font-weight:700;color:var(--accent);min-width:28px}
+.exp-sep{height:1px;background:var(--border);margin:2px 0}
+#export-close{color:var(--dim);font-size:8px;text-align:center;cursor:pointer;margin-top:2px;letter-spacing:.1em}
+#export-close:hover{color:var(--text)}
+
+/* ── FPS ── */
+#fps{position:fixed;top:62px;right:14px;z-index:25;font-family:'Orbitron',monospace;font-size:8.5px;color:rgba(79,255,176,.5);pointer-events:none}
+
+/* ── CAMERA MODE HUD ── */
+#cam-hud{position:fixed;top:62px;left:14px;z-index:25;font-family:'Orbitron',monospace;font-size:8px;color:rgba(79,138,255,.6);pointer-events:none;letter-spacing:.12em}
+
+/* ── HINT ── */
+#hint{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);z-index:19;font-size:8px;color:var(--dim);letter-spacing:.12em;display:flex;gap:16px;pointer-events:none;animation:hint-fade 4s ease 1.8s forwards}
+@keyframes hint-fade{to{opacity:0}}
+.hint-key{border:1px solid var(--border);padding:1px 5px;font-size:7px;border-radius:3px}
+
+/* ── TOAST ── */
+#toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(79,255,176,.15);border:1px solid rgba(79,255,176,.4);color:var(--green);font-size:9px;letter-spacing:.15em;padding:8px 18px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .3s}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="webgl-canvas"></canvas>
+
+<!-- HEADER -->
+<div id="header">
+  <div><h1>HYPERDIMENSIONAL</h1><div class="sub">ℝ⁴ → ℝ³ PROJECTION · WebGL · FACES + CROSS-SECTION</div></div>
+  <div class="live-badge">4D LIVE</div>
+</div>
+<div id="fps">FPS: --</div>
+<div id="cam-hud" id="cam-hud">CAM: 3D ORBIT</div>
+
+<!-- SHAPE PICKER (left) -->
+<div id="shape-panel">
+  <div class="shape-card active" data-obj="tesseract"><span class="s-icon">⬡</span><div class="s-name">TESSER-<br>ACT</div></div>
+  <div class="shape-card" data-obj="simplex"><span class="s-icon">△</span><div class="s-name">4-<br>SIMPLEX</div></div>
+  <div class="shape-card" data-obj="cross"><span class="s-icon">✦</span><div class="s-name">16-<br>CELL</div></div>
+  <div class="shape-card" data-obj="cell24"><span class="s-icon">❋</span><div class="s-name">24-<br>CELL</div></div>
+  <div class="shape-card" data-obj="torus"><span class="s-icon">∞</span><div class="s-name">CLIFF-<br>ORD</div></div>
+</div>
+
+<!-- RIGHT PANEL: info + manual 4D rotation -->
+<div id="right-panel">
+  <div class="panel-box">
+    <div class="panel-title">Geometry</div>
+    <div class="stat-row"><span class="sk">VERTS</span><span class="sv" id="sv">16</span></div>
+    <div class="stat-row"><span class="sk">EDGES</span><span class="sv" id="se">32</span></div>
+    <div class="stat-row"><span class="sk">FACES</span><span class="sv" id="sf">24</span></div>
+    <div class="w-bar"></div>
+    <div class="w-bar-label"><span>W−</span><span>W</span><span>W+</span></div>
+  </div>
+
+  <div class="panel-box">
+    <div class="panel-title">4D Rotation</div>
+    <div class="rot-grid">
+      <div class="rot-dial" data-plane="xw">
+        <div class="rd-label">XW</div>
+        <div class="rd-val" id="rdv-xw">0°</div>
+        <div class="rot-dial-btns">
+          <button class="rd-btn" data-plane="xw" data-dir="-1">−</button>
+          <button class="rd-btn" data-plane="xw" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="rot-dial" data-plane="yw">
+        <div class="rd-label">YW</div>
+        <div class="rd-val" id="rdv-yw">0°</div>
+        <div class="rot-dial-btns">
+          <button class="rd-btn" data-plane="yw" data-dir="-1">−</button>
+          <button class="rd-btn" data-plane="yw" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="rot-dial" data-plane="zw">
+        <div class="rd-label">ZW</div>
+        <div class="rd-val" id="rdv-zw">0°</div>
+        <div class="rot-dial-btns">
+          <button class="rd-btn" data-plane="zw" data-dir="-1">−</button>
+          <button class="rd-btn" data-plane="zw" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="rot-dial" data-plane="xy">
+        <div class="rd-label">XY</div>
+        <div class="rd-val" id="rdv-xy">0°</div>
+        <div class="rot-dial-btns">
+          <button class="rd-btn" data-plane="xy" data-dir="-1">−</button>
+          <button class="rd-btn" data-plane="xy" data-dir="1">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SLICE HUD -->
+<div id="slice-hud">
+  <span>CROSS-SECTION W =</span>
+  <span class="sv2" id="slice-display">0.00</span>
+  <span class="sf-count" id="slice-face-count"></span>
+</div>
+
+<!-- W SCRUBBER -->
+<div id="w-scrubber">
+  <span class="ws-label">W =</span>
+  <div id="w-track"><div id="w-thumb"></div></div>
+  <span id="w-val-disp">0.00</span>
+</div>
+
+<!-- EXPORT PANEL -->
+<div id="export-panel">
+  <div class="exp-title">Export Current View</div>
+  <button class="exp-btn" id="exp-obj"><span class="ef">OBJ</span>Wavefront</button>
+  <button class="exp-btn" id="exp-ply"><span class="ef">PLY</span>Polygon</button>
+  <button class="exp-btn" id="exp-json"><span class="ef">JSON</span>Scene data</button>
+  <div class="exp-sep"></div>
+  <div id="export-close">✕ close</div>
+</div>
+
+<!-- TOOLBAR -->
+<div id="toolbar">
+  <button id="btn-playpause">⏸</button>
+  <div class="tb-sep"></div>
+
+  <!-- Speed -->
+  <div class="pill">
+    <button class="pill-btn" data-speed="0.2">SLOW</button>
+    <button class="pill-btn active" data-speed="1.0">NORM</button>
+    <button class="pill-btn" data-speed="2.5">FAST</button>
+    <button class="pill-btn" data-speed="5.0">HYPER</button>
+  </div>
+  <div class="tb-sep"></div>
+
+  <!-- Render mode -->
+  <div class="pill">
+    <button class="pill-btn active" data-mode="all"><span class="dot"></span>ALL</button>
+    <button class="pill-btn" data-mode="faces"><span class="dot"></span>FACES</button>
+    <button class="pill-btn" data-mode="edges"><span class="dot"></span>WIRE</button>
+    <button class="pill-btn" data-mode="verts"><span class="dot"></span>DOTS</button>
+  </div>
+  <div class="tb-sep"></div>
+
+  <!-- Camera mode -->
+  <div class="pill">
+    <button class="pill-btn active" data-cam="3d">3D CAM</button>
+    <button class="pill-btn" data-cam="4d">4D CAM</button>
+  </div>
+  <div class="tb-sep"></div>
+
+  <button class="icon-btn active" id="btn-color">🎨<span class="tb-tip">W-Color</span></button>
+  <button class="icon-btn" id="btn-slice">✂️<span class="tb-tip">Cross-Section</span></button>
+  <button class="icon-btn" id="btn-export">📤<span class="tb-tip">Export</span></button>
+  <button class="icon-btn" id="btn-reset">↺<span class="tb-tip">Reset</span></button>
+</div>
+
+<div id="hint">
+  <span class="hint-item"><span class="hint-key">DRAG</span> Orbit</span>
+  <span class="hint-item"><span class="hint-key">SCROLL</span> Zoom</span>
+  <span class="hint-item"><span class="hint-key">SPACE</span> Play/Pause</span>
+  <span class="hint-item"><span class="hint-key">F</span> Faces</span>
+</div>
+
+<div id="toast">Exported!</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+const S = {
+  object:'tesseract', autoRotate:true, speedMult:1.0,
+  angles:{xy:0,xz:0,yz:0,xw:0,yw:0,zw:0},
+  baseSpeeds:{xy:.18,xz:.12,yz:.07,xw:.45,yw:.28,zw:.16},
+  dist4:2.5, wColor:true,
+  showFaces:true, showEdges:true, showVerts:true,
+  slice:false, sliceW:0.0, sliceThick:0.28,
+  camMode:'3d',  // '3d' or '4d'
+  cam4d:{wx:0,wy:0},  // 4D camera orientation angles
+};
+
+// ══════════════════════════════════════════════
+//  4D MATH ENGINE
+// ══════════════════════════════════════════════
+function rotMat(a){const c=Math.cos(a),s=Math.sin(a);return[c,s,-s,c];}
+function applyRot2(a,b,cos,sin){return[cos*a-sin*b,sin*a+cos*b];}
+
+const ROT={
+  xy:(v,a)=>{const c=Math.cos(a),s=Math.sin(a);const[nx,ny]=applyRot2(v[0],v[1],c,s);return[nx,ny,v[2],v[3]]},
+  xz:(v,a)=>{const c=Math.cos(a),s=Math.sin(a);const[nx,nz]=applyRot2(v[0],v[2],c,s);return[nx,v[1],nz,v[3]]},
+  yz:(v,a)=>{const c=Math.cos(a),s=Math.sin(a);const[ny,nz]=applyRot2(v[1],v[2],c,s);return[v[0],ny,nz,v[3]]},
+  xw:(v,a)=>{const c=Math.cos(a),s=Math.sin(a);const[nx,nw]=applyRot2(v[0],v[3],c,s);return[nx,v[1],v[2],nw]},
+  yw:(v,a)=>{const c=Math.cos(a),s=Math.sin(a);const[ny,nw]=applyRot2(v[1],v[3],c,s);return[v[0],ny,v[2],nw]},
+  zw:(v,a)=>{const c=Math.cos(a),s=Math.sin(a);const[nz,nw]=applyRot2(v[2],v[3],c,s);return[v[0],v[1],nz,nw]},
+};
+
+function rotate4D(v,angles){
+  let r=[...v];
+  for(const p of['xy','xz','yz','xw','yw','zw'])r=ROT[p](r,angles[p]);
+  return r;
+}
+
+// 4D perspective projection → 3D
+function proj4to3(v,d4){
+  const dn=d4-v[3];
+  if(Math.abs(dn)<.001)return null;
+  const s=1/dn;
+  return[v[0]*s,v[1]*s,v[2]*s,v[3]];
+}
+
+// 4D camera: apply camera rotation before projection
+function applyCamera4D(v,cam){
+  let r=[...v];
+  r=ROT.xw(r,cam.wx);
+  r=ROT.yw(r,cam.wy);
+  return r;
+}
+
+function wToColor(w){
+  const t=(w+1)/2;
+  return t<.5
+    ?new THREE.Color(.31+.69*t*2,.54-.23*t*2,1-.36*t*2)
+    :new THREE.Color(1-.69*(t-.5)*2,.31+.69*(t-.5)*2,.64+.36*(t-.5)*2);
+}
+
+// ══════════════════════════════════════════════
+//  GEOMETRY WITH FACES
+// ══════════════════════════════════════════════
+// Each geometry returns {v:[[x,y,z,w],...], e:[[i,j],...], f:[[i,j,k],...] or [[i,j,k,l],...]}
+
+function seededRng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+
+const GEO = {
+  tesseract(){
+    const v=[];
+    for(let x of[-1,1])for(let y of[-1,1])for(let z of[-1,1])for(let w of[-1,1])v.push([x,y,z,w]);
+    // edges: vertices differing in exactly 1 coord
+    const e=[];
+    for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){
+      let d=0;for(let k=0;k<4;k++)d+=v[i][k]!==v[j][k]?1:0;
+      if(d===1)e.push([i,j]);
+    }
+    // faces: vertices differing in exactly 2 coords → form a square face
+    // A face is a set of 4 verts sharing 2 fixed coords
+    const f=[];
+    // enumerate all axis-pairs and fixed values
+    const axes=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+    for(const[a,b]of axes){
+      // other two axes
+      const others=[0,1,2,3].filter(x=>x!==a&&x!==b);
+      // for each combination of fixed values on the other two axes
+      for(let s0 of[-1,1])for(let s1 of[-1,1]){
+        // collect the 4 verts where others[0]==s0, others[1]==s1
+        const quad=v.reduce((acc,vt,idx)=>{
+          if(vt[others[0]]===s0&&vt[others[1]]===s1)acc.push(idx);
+          return acc;
+        },[]);
+        if(quad.length===4){
+          // sort into winding order: sort by angle in the (a,b) plane
+          quad.sort((i,j)=>Math.atan2(v[i][b],v[i][a])-Math.atan2(v[j][b],v[j][a]));
+          f.push([...quad]);
+        }
+      }
+    }
+    return{v,e,f};
+  },
+
+  simplex(){
+    const r=1/Math.sqrt(5);
+    const v=[[1,1,1,-r],[1,-1,-1,-r],[-1,1,-1,-r],[-1,-1,1,-r],[0,0,0,4*r]]
+      .map(p=>{const n=Math.sqrt(p.reduce((a,x)=>a+x*x,0));return p.map(x=>x/n*1.3);});
+    const e=[];for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)e.push([i,j]);
+    // every set of 3 vertices forms a triangle face
+    const f=[];for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)for(let k=j+1;k<5;k++)f.push([i,j,k]);
+    return{v,e,f};
+  },
+
+  cross(){
+    // 16-cell: 8 vertices ±e_i
+    const v=[[1,0,0,0],[-1,0,0,0],[0,1,0,0],[0,-1,0,0],[0,0,1,0],[0,0,-1,0],[0,0,0,1],[0,0,0,-1]];
+    const e=[];
+    for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){
+      let op=true;for(let k=0;k<4;k++)if(v[i][k]+v[j][k]!==0){op=false;break;}
+      if(!op)e.push([i,j]);
+    }
+    // faces: each triangular face has 3 mutually non-opposite vertices
+    const f=[];
+    for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)for(let k=j+1;k<8;k++){
+      // check no pair is opposite
+      function opp(a,b){let ok=true;for(let x=0;x<4;x++)if(v[a][x]+v[b][x]!==0){ok=false;break;}return ok;}
+      if(!opp(i,j)&&!opp(i,k)&&!opp(j,k))f.push([i,j,k]);
+    }
+    return{v,e,f};
+  },
+
+  cell24(){
+    const v=[];
+    for(let a=0;a<4;a++)for(let b=a+1;b<4;b++)for(let sa of[-1,1])for(let sb of[-1,1]){
+      const p=[0,0,0,0];p[a]=sa;p[b]=sb;v.push(p);
+    }
+    const adj=Array.from({length:v.length},()=>[]);
+    const e=[];
+    for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){
+      let d=0;for(let k=0;k<4;k++)d+=(v[i][k]-v[j][k])**2;
+      if(Math.abs(Math.sqrt(d)-Math.SQRT2)<.01){e.push([i,j]);adj[i].push(j);adj[j].push(i);}
+    }
+    const f=[];const fset=new Set();
+    for(let i=0;i<v.length;i++)for(const j of adj[i])for(const k of adj[j]){
+      if(k!==i&&adj[i].includes(k)){
+        const key=[i,j,k].sort((a,b)=>a-b).join(',');
+        if(!fset.has(key)){fset.add(key);f.push([i,j,k]);}
+      }
+    }
+    return{v,e,f};
+  },
+
+  torus(){
+    const N1=18,N2=12,Q=1/Math.SQRT2,v=[],e=[],f=[];
+    for(let i=0;i<N1;i++)for(let j=0;j<N2;j++){
+      const a=(i/N1)*Math.PI*2,b=(j/N2)*Math.PI*2;
+      v.push([Q*Math.cos(a),Q*Math.sin(a),Q*Math.cos(b),Q*Math.sin(b)]);
+    }
+    for(let i=0;i<N1;i++)for(let j=0;j<N2;j++){
+      const c=i*N2+j,r=((i+1)%N1)*N2+j,d=i*N2+(j+1)%N2,rd=((i+1)%N1)*N2+(j+1)%N2;
+      e.push([c,r],[c,d]);
+      f.push([c,r,rd,d]); // quad face
+    }
+    return{v,e,f};
+  }
+};
+
+// ══════════════════════════════════════════════
+//  TRUE CROSS-SECTION SLICING
+//  Compute the intersection polygon of edges with the W=sliceW hyperplane
+// ══════════════════════════════════════════════
+function computeCrossSection(rotatedVerts, edges, faces, sliceW, thresh){
+  // For each edge, compute intersection with hyperplane w = sliceW
+  // An edge [i,j] intersects if w_i and w_j are on opposite sides (or within thresh)
+  const intersections = []; // 3D points of intersection
+  const edgeToIsect = new Map();
+
+  for(let ei=0;ei<edges.length;ei++){
+    const[i,j]=edges[ei];
+    const wi=rotatedVerts[i][3], wj=rotatedVerts[j][3];
+    const d4=S.dist4;
+
+    if(Math.abs(wi-sliceW)<thresh && Math.abs(wj-sliceW)<thresh){
+      // both on slice — use midpoint
+      const t=0.5;
+      const px=rotatedVerts[i][0]*(1-t)+rotatedVerts[j][0]*t;
+      const py=rotatedVerts[i][1]*(1-t)+rotatedVerts[j][1]*t;
+      const pz=rotatedVerts[i][2]*(1-t)+rotatedVerts[j][2]*t;
+      const pw=sliceW;
+      const dn=d4-pw; if(Math.abs(dn)<.001)continue;
+      const s=1/dn;
+      const idx=intersections.length;
+      intersections.push([px*s,py*s,pz*s,pw]);
+      edgeToIsect.set(ei,idx);
+    } else if(Math.sign(wi-sliceW)!==Math.sign(wj-sliceW)){
+      // crosses hyperplane
+      const t=(sliceW-wi)/(wj-wi);
+      const px=rotatedVerts[i][0]*(1-t)+rotatedVerts[j][0]*t;
+      const py=rotatedVerts[i][1]*(1-t)+rotatedVerts[j][1]*t;
+      const pz=rotatedVerts[i][2]*(1-t)+rotatedVerts[j][2]*t;
+      const pw=sliceW;
+      const dn=d4-pw; if(Math.abs(dn)<.001)continue;
+      const s=1/dn;
+      const idx=intersections.length;
+      intersections.push([px*s,py*s,pz*s,pw]);
+      edgeToIsect.set(ei,idx);
+    }
+  }
+
+  // Build polygons from face intersections
+  const polygons=[];
+  // For each face, collect which edges intersect
+  for(const face of faces){
+    const faceVerts=face.length;
+    const faceEdges=[];
+    for(let fi=0;fi<faceVerts;fi++){
+      const a=face[fi],b=face[(fi+1)%faceVerts];
+      // find this edge in edges list
+      const ei=edges.findIndex(([x,y])=>(x===a&&y===b)||(x===b&&y===a));
+      if(ei>=0&&edgeToIsect.has(ei))faceEdges.push(edgeToIsect.get(ei));
+    }
+    if(faceEdges.length>=2){polygons.push(faceEdges);}
+  }
+
+  return{points:intersections,polygons};
+}
+
+// ══════════════════════════════════════════════
+//  THREE.JS SCENE
+// ══════════════════════════════════════════════
+const canvas=document.getElementById('webgl-canvas');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setClearColor(0x04060f,1);
+renderer.shadowMap.enabled=false;
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(58,1,.01,1000);
+
+// 3D orbit
+const orb={drag:false,lx:0,ly:0,theta:.45,phi:.52,radius:5};
+// 4D camera drag
+const cam4drag={drag:false,lx:0,ly:0};
+
+function onDragStart(cx,cy){
+  if(S.camMode==='3d'){orb.drag=true;orb.lx=cx;orb.ly=cy;}
+  else{cam4drag.drag=true;cam4drag.lx=cx;cam4drag.ly=cy;}
+}
+function onDragMove(cx,cy){
+  if(S.camMode==='3d'&&orb.drag){
+    orb.theta-=(cx-orb.lx)*.008;
+    orb.phi=Math.max(.08,Math.min(Math.PI-.08,orb.phi-(cy-orb.ly)*.008));
+    orb.lx=cx;orb.ly=cy;
+  } else if(S.camMode==='4d'&&cam4drag.drag){
+    S.cam4d.wx-=(cx-cam4drag.lx)*.012;
+    S.cam4d.wy-=(cy-cam4drag.ly)*.012;
+    cam4drag.lx=cx;cam4drag.ly=cy;
+  }
+}
+function onDragEnd(){orb.drag=false;cam4drag.drag=false;}
+
+canvas.addEventListener('mousedown',e=>onDragStart(e.clientX,e.clientY));
+window.addEventListener('mouseup',onDragEnd);
+window.addEventListener('mousemove',e=>onDragMove(e.clientX,e.clientY));
+canvas.addEventListener('wheel',e=>{orb.radius=Math.max(2,Math.min(18,orb.radius+e.deltaY*.01));e.preventDefault();},{passive:false});
+canvas.addEventListener('touchstart',e=>{if(e.touches.length===1)onDragStart(e.touches[0].clientX,e.touches[0].clientY);});
+canvas.addEventListener('touchend',onDragEnd);
+canvas.addEventListener('touchmove',e=>{if(e.touches.length===1)onDragMove(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+
+// Stars
+(()=>{
+  const N=1600,pos=new Float32Array(N*3),col=new Float32Array(N*3);
+  for(let i=0;i<N;i++){const t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1),r=45+Math.random()*55;pos.set([r*Math.sin(p)*Math.cos(t),r*Math.sin(p)*Math.sin(t),r*Math.cos(p)],i*3);const b=.3+Math.random()*.7;col.set([b*.6,b*.75,b],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:.09,vertexColors:true,transparent:true,opacity:.6})));
+})();
+
+// Scene objects
+let eObj=null,vObj=null,gObj=null,fObj=null,sObj=null; // edges,verts,glow,faces,slice
+
+// ══════════════════════════════════════════════
+//  CACHE last computed state for export
+// ══════════════════════════════════════════════
+let _lastProj3D=[];   // array of [x,y,z,w] projected
+let _lastEdges=[];
+let _lastFaces=[];
+let _lastSlicePts=[];
+let _lastSlicePolys=[];
+
+function rebuild(){
+  [eObj,vObj,gObj,fObj,sObj].forEach(o=>{if(o){scene.remove(o);o.geometry.dispose();o.material&&o.material.dispose();}});
+  eObj=vObj=gObj=fObj=sObj=null;
+
+  const{v,e,f}=GEO[S.object]();
+  document.getElementById('sv').textContent=v.length;
+  document.getElementById('se').textContent=e.length;
+  document.getElementById('sf').textContent=f.length;
+
+  // Rotate all verts in 4D
+  const rotated=v.map(p=>{
+    let r=rotate4D(p,S.angles);
+    if(S.camMode==='4d')r=applyCamera4D(r,S.cam4d);
+    return r;
+  });
+
+  // Project 4D → 3D
+  const proj=rotated.map(r=>proj4to3(r,S.dist4));
+
+  // Cache for export
+  _lastProj3D=proj;
+  _lastEdges=e;
+  _lastFaces=f;
+
+  function vis(i){
+    if(!proj[i])return false;
+    if(S.slice){return Math.abs(rotated[i][3]-S.sliceW)<S.sliceThick;}
+    return true;
+  }
+
+  // ── FACES ──
+  if(S.showFaces){
+    const fp=[],fc_=[],fn=[];
+    for(const face of f){
+      if(face.length===3){
+        const[a,b,c]=face;
+        if(!vis(a)||!vis(b)||!vis(c))continue;
+        const pa=proj[a],pb=proj[b],pc=proj[c];
+        // compute normal for backface (optional, just add both windings)
+        fp.push(pa[0],pa[1],pa[2],pb[0],pb[1],pb[2],pc[0],pc[1],pc[2]);
+        const ca=S.wColor?wToColor((pa[3]+pb[3]+pc[3])/3):new THREE.Color(.15,.25,.6);
+        for(let k=0;k<3;k++)fc_.push(ca.r,ca.g,ca.b);
+      } else if(face.length===4){
+        const[a,b,c,d]=face;
+        if(!vis(a)||!vis(b)||!vis(c)||!vis(d))continue;
+        const pa=proj[a],pb=proj[b],pc=proj[c],pd=proj[d];
+        // two triangles
+        fp.push(pa[0],pa[1],pa[2],pb[0],pb[1],pb[2],pc[0],pc[1],pc[2]);
+        fp.push(pa[0],pa[1],pa[2],pc[0],pc[1],pc[2],pd[0],pd[1],pd[2]);
+        const ca=S.wColor?wToColor((pa[3]+pb[3]+pc[3]+pd[3])/4):new THREE.Color(.15,.25,.6);
+        for(let k=0;k<6;k++)fc_.push(ca.r,ca.g,ca.b);
+      }
+    }
+    if(fp.length){
+      const g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(fp),3));
+      g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(fc_),3));
+      fObj=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));
+      scene.add(fObj);
+    }
+  }
+
+  // ── EDGES ──
+  if(S.showEdges){
+    const ep=[],ec=[],gp=[],gc=[];
+    for(const[i,j]of e){
+      if(!vis(i)||!vis(j))continue;
+      const pi=proj[i],pj=proj[j];
+      const ci=S.wColor?wToColor(pi[3]):new THREE.Color(.31,.54,1);
+      const cj=S.wColor?wToColor(pj[3]):new THREE.Color(.31,.54,1);
+      ep.push(pi[0],pi[1],pi[2],pj[0],pj[1],pj[2]);
+      ec.push(ci.r,ci.g,ci.b,cj.r,cj.g,cj.b);
+      gp.push(pi[0],pi[1],pi[2],pj[0],pj[1],pj[2]);
+      gc.push(ci.r*.35,ci.g*.35,ci.b*.35,cj.r*.35,cj.g*.35,cj.b*.35);
+    }
+    if(ep.length){
+      const g1=new THREE.BufferGeometry();g1.setAttribute('position',new THREE.BufferAttribute(new Float32Array(ep),3));g1.setAttribute('color',new THREE.BufferAttribute(new Float32Array(ec),3));
+      eObj=new THREE.LineSegments(g1,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.9}));scene.add(eObj);
+      const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.BufferAttribute(new Float32Array(gp),3));g2.setAttribute('color',new THREE.BufferAttribute(new Float32Array(gc),3));
+      gObj=new THREE.LineSegments(g2,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.3}));scene.add(gObj);
+    }
+  }
+
+  // ── VERTICES ──
+  if(S.showVerts){
+    const vp=[],vc=[];
+    for(let i=0;i<proj.length;i++){
+      if(!vis(i))continue;
+      const p=proj[i];
+      vp.push(p[0],p[1],p[2]);
+      const c=S.wColor?wToColor(p[3]):new THREE.Color(.31,.54,1);
+      vc.push(c.r,c.g,c.b);
+    }
+    if(vp.length){
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(vp),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(vc),3));
+      vObj=new THREE.Points(g,new THREE.PointsMaterial({size:.062,vertexColors:true,sizeAttenuation:true}));scene.add(vObj);
+    }
+  }
+
+  // ── TRUE CROSS-SECTION SLICE ──
+  if(S.slice){
+    const{points,polygons}=computeCrossSection(rotated,e,f,S.sliceW,S.sliceThick);
+    _lastSlicePts=points;
+    _lastSlicePolys=polygons;
+
+    // update face count in HUD
+    document.getElementById('slice-face-count').textContent=`· ${polygons.length} polygons`;
+
+    if(points.length>0){
+      // draw slice intersection lines
+      const sp=[],sc=[];
+      for(const poly of polygons){
+        for(let k=0;k<poly.length;k++){
+          const pi=points[poly[k]],pj=points[poly[(k+1)%poly.length]];
+          sp.push(pi[0],pi[1],pi[2],pj[0],pj[1],pj[2]);
+          const c=new THREE.Color(1,.31,.64);
+          sc.push(c.r,c.g,c.b,c.r,c.g,c.b);
+        }
+      }
+      // also draw raw intersection points as bright dots
+      const pp=[],pc=[];
+      for(const pt of points){pp.push(pt[0],pt[1],pt[2]);pc.push(1,.5,.8);}
+
+      const geom=new THREE.BufferGeometry();
+      if(sp.length){
+        geom.setAttribute('position',new THREE.BufferAttribute(new Float32Array(sp),3));
+        geom.setAttribute('color',new THREE.BufferAttribute(new Float32Array(sc),3));
+        sObj=new THREE.LineSegments(geom,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:1}));
+        scene.add(sObj);
+      }
+      // bright point markers at intersections
+      if(pp.length){
+        const pg=new THREE.BufferGeometry();
+        pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pp),3));
+        pg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(pc),3));
+        const ptObj=new THREE.Points(pg,new THREE.PointsMaterial({size:.08,vertexColors:true}));
+        scene.add(ptObj);
+        // store to clean up
+        if(!sObj)sObj=ptObj; else{scene.add(ptObj);}
+      }
+    }
+  } else {
+    _lastSlicePts=[];_lastSlicePolys=[];
+    document.getElementById('slice-face-count').textContent='';
+  }
+}
+
+// ══════════════════════════════════════════════
+//  RENDER LOOP
+// ══════════════════════════════════════════════
+let last=0,fc=0,ft=0;
+const fpsEl=document.getElementById('fps');
+const camHud=document.getElementById('cam-hud');
+
+function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+resize();window.addEventListener('resize',resize);
+
+function tick(ts){
+  requestAnimationFrame(tick);
+  const dt=Math.min((ts-last)/1000,.05);last=ts;
+  fc++;ft+=dt;if(ft>=.6){fpsEl.textContent=`FPS ${Math.round(fc/ft)}`;fc=0;ft=0;}
+
+  // 3D camera
+  const{theta,phi,radius}=orb;
+  camera.position.set(radius*Math.sin(phi)*Math.sin(theta),radius*Math.cos(phi),radius*Math.sin(phi)*Math.cos(theta));
+  camera.lookAt(0,0,0);
+
+  if(S.autoRotate){
+    for(const p of['xy','xz','yz','xw','yw','zw'])
+      S.angles[p]+=S.baseSpeeds[p]*S.speedMult*dt;
+  }
+
+  // Update manual rotation dials display
+  for(const p of['xy','xw','yw','zw']){
+    const el=document.getElementById(`rdv-${p}`);
+    if(el)el.textContent=((S.angles[p]*180/Math.PI)%360).toFixed(0)+'°';
+  }
+
+  rebuild();
+  renderer.render(scene,camera);
+}
+tick(0);
+
+// ══════════════════════════════════════════════
+//  EXPORT FUNCTIONS
+// ══════════════════════════════════════════════
+function getExportMesh(){
+  // Returns {vertices:[[x,y,z],...], edges:[[i,j],...], faces:[[i,j,k],...], wValues:[...]}
+  const vertices=_lastProj3D.filter(p=>p!==null).map(p=>[p[0],p[1],p[2]]);
+  const wValues=_lastProj3D.filter(p=>p!==null).map(p=>p[3]);
+  // remap indices
+  const idxMap=new Map();
+  let ni=0;
+  for(let i=0;i<_lastProj3D.length;i++){if(_lastProj3D[i]!==null){idxMap.set(i,ni++);}}
+  const edges=_lastEdges.filter(([a,b])=>_lastProj3D[a]&&_lastProj3D[b]).map(([a,b])=>[idxMap.get(a),idxMap.get(b)]);
+  const faces=_lastFaces.filter(f=>f.every(i=>_lastProj3D[i]!==null)).map(f=>f.map(i=>idxMap.get(i)));
+  return{vertices,edges,faces,wValues};
+}
+
+function exportOBJ(){
+  const{vertices,edges,faces}=getExportMesh();
+  let s='# 4D Hyperdimensional Renderer — OBJ export\n# Generated: '+new Date().toISOString()+'\n# Object: '+S.object+'\n\n';
+  for(const[x,y,z]of vertices)s+=`v ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}\n`;
+  s+='\n';
+  for(const f of faces){
+    if(f.length===3)s+=`f ${f[0]+1} ${f[1]+1} ${f[2]+1}\n`;
+    else if(f.length===4){s+=`f ${f[0]+1} ${f[1]+1} ${f[2]+1}\n`;s+=`f ${f[0]+1} ${f[2]+1} ${f[3]+1}\n`;}
+  }
+  // lines for edges without face
+  s+='\n# Edges\n';
+  for(const[a,b]of edges)s+=`l ${a+1} ${b+1}\n`;
+  // also export slice cross-section if active
+  if(S.slice&&_lastSlicePts.length>0){
+    s+='\n# Cross-section slice at W='+S.sliceW.toFixed(3)+'\n';
+    const base=vertices.length+1;
+    for(const[x,y,z]of _lastSlicePts)s+=`v ${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)}\n`;
+    for(const poly of _lastSlicePolys){
+      s+='l';for(const i of poly)s+=` ${base+i}`;s+=` ${base+poly[0]}\n`;
+    }
+  }
+  download(s,'4d-'+S.object+'.obj','text/plain');
+}
+
+function exportPLY(){
+  const{vertices,faces,wValues}=getExportMesh();
+  // compute colors from w
+  const colors=wValues.map(w=>{const c=wToColor(w);return[Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255)];});
+  let triCount=0;
+  for(const f of faces)triCount+=(f.length===4?2:1);
+
+  let s='ply\nformat ascii 1.0\ncomment 4D Hyperdimensional Renderer\n';
+  s+=`element vertex ${vertices.length}\n`;
+  s+='property float x\nproperty float y\nproperty float z\n';
+  s+='property uchar red\nproperty uchar green\nproperty uchar blue\n';
+  s+=`element face ${triCount}\n`;
+  s+='property list uchar int vertex_indices\n';
+  s+='end_header\n';
+  for(let i=0;i<vertices.length;i++){
+    const[x,y,z]=vertices[i];const[r,g,b]=colors[i];
+    s+=`${x.toFixed(6)} ${y.toFixed(6)} ${z.toFixed(6)} ${r} ${g} ${b}\n`;
+  }
+  for(const f of faces){
+    if(f.length===3)s+=`3 ${f[0]} ${f[1]} ${f[2]}\n`;
+    else if(f.length===4){s+=`3 ${f[0]} ${f[1]} ${f[2]}\n3 ${f[0]} ${f[2]} ${f[3]}\n`;}
+  }
+  if(S.slice&&_lastSlicePts.length>0){
+    // append slice points as comments
+    s+='comment cross-section W='+S.sliceW.toFixed(3)+'\n';
+  }
+  download(s,'4d-'+S.object+'.ply','text/plain');
+}
+
+function exportJSON(){
+  const{vertices,edges,faces,wValues}=getExportMesh();
+  const data={
+    meta:{generator:'4D Hyperdimensional Renderer',date:new Date().toISOString(),object:S.object,camMode:S.camMode},
+    state:{angles:S.angles,dist4:S.dist4,sliceW:S.slice?S.sliceW:null},
+    geometry4d:{
+      vertices:GEO[S.object]().v,
+      edges:GEO[S.object]().e,
+      faces:GEO[S.object]().f,
+    },
+    projected3d:{vertices,edges,faces,wValues},
+    crossSection:S.slice?{sliceW:S.sliceW,points:_lastSlicePts,polygons:_lastSlicePolys}:null,
+  };
+  download(JSON.stringify(data,null,2),'4d-'+S.object+'.json','application/json');
+}
+
+function download(content,filename,type){
+  const blob=new Blob([content],{type});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href);
+  showToast('Exported '+filename);
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ══════════════════════════════════════════════
+//  UI BINDINGS
+// ══════════════════════════════════════════════
+
+// Shape cards
+document.querySelectorAll('.shape-card').forEach(c=>{
+  c.addEventListener('click',()=>{
+    document.querySelectorAll('.shape-card').forEach(x=>x.classList.remove('active'));c.classList.add('active');
+    S.object=c.dataset.obj;S.angles={xy:0,xz:0,yz:0,xw:0,yw:0,zw:0};
+    const{v,e,f}=GEO[S.object]();
+    document.getElementById('sv').textContent=v.length;
+    document.getElementById('se').textContent=e.length;
+    document.getElementById('sf').textContent=f.length;
+  });
+});
+
+// Play/Pause
+const btnPP=document.getElementById('btn-playpause');
+btnPP.addEventListener('click',()=>{S.autoRotate=!S.autoRotate;btnPP.textContent=S.autoRotate?'⏸':'▶';});
+
+// Speed
+document.querySelectorAll('[data-speed]').forEach(b=>{
+  b.addEventListener('click',()=>{document.querySelectorAll('[data-speed]').forEach(x=>x.classList.remove('active'));b.classList.add('active');S.speedMult=parseFloat(b.dataset.speed);});
+});
+
+// Render mode
+document.querySelectorAll('[data-mode]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+    const m=b.dataset.mode;
+    S.showFaces=m==='all'||m==='faces';
+    S.showEdges=m==='all'||m==='edges';
+    S.showVerts=m==='all'||m==='verts';
+  });
+});
+
+// Camera mode
+document.querySelectorAll('[data-cam]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('[data-cam]').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+    S.camMode=b.dataset.cam;
+    camHud.textContent=S.camMode==='3d'?'CAM: 3D ORBIT':'CAM: 4D PERSPECTIVE';
+  });
+});
+
+// Color
+const btnColor=document.getElementById('btn-color');
+btnColor.addEventListener('click',()=>{S.wColor=!S.wColor;btnColor.classList.toggle('active',S.wColor);});
+
+// Slice
+const btnSlice=document.getElementById('btn-slice');
+const sliceHud=document.getElementById('slice-hud');
+const wScrubber=document.getElementById('w-scrubber');
+btnSlice.addEventListener('click',()=>{S.slice=!S.slice;btnSlice.classList.toggle('active',S.slice);sliceHud.classList.toggle('visible',S.slice);wScrubber.classList.toggle('visible',S.slice);});
+
+// W scrubber
+const wTrack=document.getElementById('w-track');
+const wThumb=document.getElementById('w-thumb');
+const wValDisp=document.getElementById('w-val-disp');
+const sliceDisp=document.getElementById('slice-display');
+let wDrag=false;
+function setW(cx){const rect=wTrack.getBoundingClientRect();const pct=Math.max(0,Math.min(1,(cx-rect.left)/rect.width));S.sliceW=pct*2-1;wThumb.style.left=(pct*100)+'%';const l=S.sliceW.toFixed(2);wValDisp.textContent=l;sliceDisp.textContent=l;}
+wThumb.addEventListener('mousedown',e=>{wDrag=true;e.preventDefault();});
+window.addEventListener('mouseup',()=>{wDrag=false;});
+window.addEventListener('mousemove',e=>{if(wDrag)setW(e.clientX);});
+wTrack.addEventListener('click',e=>setW(e.clientX));
+wThumb.addEventListener('touchstart',()=>{wDrag=true;},{passive:true});
+window.addEventListener('touchend',()=>{wDrag=false;});
+window.addEventListener('touchmove',e=>{if(wDrag&&e.touches.length)setW(e.touches[0].clientX);},{passive:true});
+
+// Manual 4D rotation buttons (hold to spin)
+let rdIntervals={};
+document.querySelectorAll('.rd-btn').forEach(btn=>{
+  const plane=btn.dataset.plane;const dir=parseFloat(btn.dataset.dir);
+  function step(){S.angles[plane]+=dir*.08;if(S.autoRotate){S.autoRotate=false;btnPP.textContent='▶';}}
+  btn.addEventListener('mousedown',()=>{step();rdIntervals[plane]=setInterval(step,60);});
+  btn.addEventListener('touchstart',()=>{step();rdIntervals[plane]=setInterval(step,60);},{passive:true});
+  window.addEventListener('mouseup',()=>{clearInterval(rdIntervals[plane]);});
+  window.addEventListener('touchend',()=>{clearInterval(rdIntervals[plane]);});
+});
+
+// Export panel
+const exportPanel=document.getElementById('export-panel');
+document.getElementById('btn-export').addEventListener('click',()=>{exportPanel.classList.toggle('open');});
+document.getElementById('export-close').addEventListener('click',()=>{exportPanel.classList.remove('open');});
+document.getElementById('exp-obj').addEventListener('click',()=>{exportOBJ();exportPanel.classList.remove('open');});
+document.getElementById('exp-ply').addEventListener('click',()=>{exportPLY();exportPanel.classList.remove('open');});
+document.getElementById('exp-json').addEventListener('click',()=>{exportJSON();exportPanel.classList.remove('open');});
+
+// Reset
+document.getElementById('btn-reset').addEventListener('click',()=>{
+  S.angles={xy:0,xz:0,yz:0,xw:0,yw:0,zw:0};
+  S.cam4d={wx:0,wy:0};
+  orb.theta=.45;orb.phi=.52;orb.radius=5;
+  S.autoRotate=true;btnPP.textContent='⏸';
+});
+
+// Keyboard shortcuts
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();S.autoRotate=!S.autoRotate;btnPP.textContent=S.autoRotate?'⏸':'▶';}
+  if(e.key==='f'||e.key==='F'){S.showFaces=!S.showFaces;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('active'));}
+  if(e.key==='c'||e.key==='C'){S.slice=!S.slice;btnSlice.classList.toggle('active',S.slice);sliceHud.classList.toggle('visible',S.slice);wScrubber.classList.toggle('visible',S.slice);}
+});
+</script>
+</body>
+</html>
